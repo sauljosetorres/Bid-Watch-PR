@@ -1,0 +1,165 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: RFP/RFI GenAI Platform - Serverless Architecture
+
+Parameters:
+  Environment:
+    Type: String
+    Default: dev
+    AllowedValues: [dev, staging, prod]
+    Description: Environment name
+  
+  BedrockRegion:
+    Type: String
+    Default: us-east-1
+    Description: AWS region for Bedrock services
+
+Globals:
+  Function:
+    Timeout: 300
+    Runtime: python3.9
+    Environment:
+      Variables:
+        ENVIRONMENT: !Ref Environment
+        BEDROCK_REGION: !Ref BedrockRegion
+
+Resources:
+  # S3 Buckets
+  DocumentStorageBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub 'rfp-rfi-documents-${Environment}-${AWS::AccountId}'
+      VersioningConfiguration:
+        Status: Enabled
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  KnowledgeBaseBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub 'rfp-rfi-knowledge-${Environment}-${AWS::AccountId}'
+      VersioningConfiguration:
+        Status: Enabled
+
+  ResponsesBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub 'rfp-rfi-responses-${Environment}-${AWS::AccountId}'
+      VersioningConfiguration:
+        Status: Enabled
+
+  # DynamoDB Tables
+  RFPMetadataTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub 'RFP-Metadata-${Environment}'
+      AttributeDefinitions:
+        - AttributeName: DocumentId
+          AttributeType: S
+        - AttributeName: CreatedDate
+          AttributeType: S
+      KeySchema:
+        - AttributeName: DocumentId
+          KeyType: HASH
+        - AttributeName: CreatedDate
+          KeyType: RANGE
+      BillingMode: PAY_PER_REQUEST
+      StreamSpecification:
+        StreamViewType: NEW_AND_OLD_IMAGES
+
+  # Lambda Functions
+  ProcessRFPDocumentFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'ProcessRFPDocument-${Environment}'
+      CodeUri: ../../backend/lambda-functions/process_document/
+      Handler: app.lambda_handler
+      Policies:
+        - S3ReadPolicy:
+            BucketName: !Ref DocumentStorageBucket
+        - DynamoDBWritePolicy:
+            TableName: !Ref RFPMetadataTable
+        - Statement:
+          - Effect: Allow
+            Action:
+              - bedrock:InvokeModel
+            Resource: '*'
+      Events:
+        S3Event:
+          Type: S3
+          Properties:
+            Bucket: !Ref DocumentStorageBucket
+            Events: s3:ObjectCreated:*
+
+  GenerateResponseFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'GenerateResponse-${Environment}'
+      CodeUri: ../../backend/lambda-functions/generate_response/
+      Handler: app.lambda_handler
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref RFPMetadataTable
+        - DynamoDBWritePolicy:
+            TableName: !Ref RFPMetadataTable
+        - S3WritePolicy:
+            BucketName: !Ref ResponsesBucket
+        - Statement:
+          - Effect: Allow
+            Action:
+              - bedrock:InvokeModel
+            Resource: '*'
+
+  # API Gateway
+  RFPRFIApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      Name: !Sub 'rfp-rfi-api-${Environment}'
+      StageName: !Ref Environment
+      Cors:
+        AllowMethods: "'GET,POST,PUT,DELETE,OPTIONS'"
+        AllowHeaders: "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token'"
+        AllowOrigin: "'*'"
+
+  # Step Functions State Machine
+  RFPProcessingStateMachine:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      Name: !Sub 'RFPProcessing-${Environment}'
+      DefinitionUri: ../../backend/step-functions/rfp_processing.json
+      DefinitionSubstitutions:
+        ProcessRFPDocumentFunctionArn: !GetAtt ProcessRFPDocumentFunction.Arn
+        GenerateResponseFunctionArn: !GetAtt GenerateResponseFunction.Arn
+      Policies:
+        - LambdaInvokePolicy:
+            FunctionName: !Ref ProcessRFPDocumentFunction
+        - LambdaInvokePolicy:
+            FunctionName: !Ref GenerateResponseFunction
+
+  # SNS Topic for notifications
+  RFPNotificationsTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub 'rfp-notifications-${Environment}'
+
+Outputs:
+  ApiGatewayUrl:
+    Description: API Gateway endpoint URL
+    Value: !Sub 'https://${RFPRFIApi}.execute-api.${AWS::Region}.amazonaws.com/${Environment}'
+    Export:
+      Name: !Sub '${AWS::StackName}-ApiUrl'
+
+  DocumentStorageBucket:
+    Description: S3 bucket for document storage
+    Value: !Ref DocumentStorageBucket
+    Export:
+      Name: !Sub '${AWS::StackName}-DocumentBucket'
+
+  StateMachineArn:
+    Description: Step Functions State Machine ARN
+    Value: !Ref RFPProcessingStateMachine
+    Export:
+      Name: !Sub '${AWS::StackName}-StateMachine'

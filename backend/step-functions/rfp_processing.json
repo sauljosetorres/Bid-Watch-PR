@@ -1,0 +1,190 @@
+{
+  "Comment": "RFP/RFI Processing Workflow with Amazon Nova and Claude 4",
+  "StartAt": "ProcessDocument",
+  "States": {
+    "ProcessDocument": {
+      "Type": "Task",
+      "Resource": "${ProcessRFPDocumentFunctionArn}",
+      "Comment": "Process document with Amazon Nova OCR and analysis",
+      "Retry": [
+        {
+          "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException"],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2.0
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "Next": "ProcessingFailed",
+          "ResultPath": "$.error"
+        }
+      ],
+      "Next": "GenerateAllResponses"
+    },
+    
+    "GenerateAllResponses": {
+      "Type": "Parallel",
+      "Comment": "Generate multiple response sections in parallel using Claude 4",
+      "Branches": [
+        {
+          "StartAt": "GenerateTechnicalApproach",
+          "States": {
+            "GenerateTechnicalApproach": {
+              "Type": "Task",
+              "Resource": "${GenerateResponseFunctionArn}",
+              "Parameters": {
+                "documentId.$": "$.documentId",
+                "sectionType": "technical_approach"
+              },
+              "Retry": [
+                {
+                  "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException"],
+                  "IntervalSeconds": 2,
+                  "MaxAttempts": 2,
+                  "BackoffRate": 2.0
+                }
+              ],
+              "End": true
+            }
+          }
+        },
+        {
+          "StartAt": "GeneratePastPerformance",
+          "States": {
+            "GeneratePastPerformance": {
+              "Type": "Task",
+              "Resource": "${GenerateResponseFunctionArn}",
+              "Parameters": {
+                "documentId.$": "$.documentId",
+                "sectionType": "past_performance"
+              },
+              "Retry": [
+                {
+                  "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException"],
+                  "IntervalSeconds": 2,
+                  "MaxAttempts": 2,
+                  "BackoffRate": 2.0
+                }
+              ],
+              "End": true
+            }
+          }
+        },
+        {
+          "StartAt": "GenerateManagementApproach",
+          "States": {
+            "GenerateManagementApproach": {
+              "Type": "Task",
+              "Resource": "${GenerateResponseFunctionArn}",
+              "Parameters": {
+                "documentId.$": "$.documentId",
+                "sectionType": "management_approach"
+              },
+              "Retry": [
+                {
+                  "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException"],
+                  "IntervalSeconds": 2,
+                  "MaxAttempts": 2,
+                  "BackoffRate": 2.0
+                }
+              ],
+              "End": true
+            }
+          }
+        },
+        {
+          "StartAt": "GenerateExecutiveSummary",
+          "States": {
+            "GenerateExecutiveSummary": {
+              "Type": "Task",
+              "Resource": "${GenerateResponseFunctionArn}",
+              "Parameters": {
+                "documentId.$": "$.documentId",
+                "sectionType": "executive_summary"
+              },
+              "Retry": [
+                {
+                  "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException"],
+                  "IntervalSeconds": 2,
+                  "MaxAttempts": 2,
+                  "BackoffRate": 2.0
+                }
+              ],
+              "End": true
+            }
+          }
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "Next": "GenerationFailed",
+          "ResultPath": "$.error"
+        }
+      ],
+      "Next": "NotifyCompletion"
+    },
+    
+    "NotifyCompletion": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sns:publish",
+      "Parameters": {
+        "TopicArn": "arn:aws:sns:${AWS::Region}:${AWS::AccountId}:rfp-notifications",
+        "Message": {
+          "status": "completed",
+          "documentId.$": "$.documentId",
+          "message": "RFP response generation completed successfully",
+          "timestamp.$": "$$.State.EnteredTime"
+        }
+      },
+      "Next": "ProcessingComplete"
+    },
+    
+    "ProcessingComplete": {
+      "Type": "Succeed",
+      "Comment": "RFP processing completed successfully"
+    },
+    
+    "ProcessingFailed": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sns:publish",
+      "Parameters": {
+        "TopicArn": "arn:aws:sns:${AWS::Region}:${AWS::AccountId}:rfp-notifications",
+        "Message": {
+          "status": "failed",
+          "stage": "document_processing",
+          "error.$": "$.error",
+          "timestamp.$": "$$.State.EnteredTime"
+        }
+      },
+      "Next": "ProcessingFailedEnd"
+    },
+    
+    "GenerationFailed": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sns:publish",
+      "Parameters": {
+        "TopicArn": "arn:aws:sns:${AWS::Region}:${AWS::AccountId}:rfp-notifications",
+        "Message": {
+          "status": "failed",
+          "stage": "response_generation",
+          "error.$": "$.error",
+          "timestamp.$": "$$.State.EnteredTime"
+        }
+      },
+      "Next": "GenerationFailedEnd"
+    },
+    
+    "ProcessingFailedEnd": {
+      "Type": "Fail",
+      "Comment": "Document processing failed"
+    },
+    
+    "GenerationFailedEnd": {
+      "Type": "Fail",
+      "Comment": "Response generation failed"
+    }
+  }
+}
