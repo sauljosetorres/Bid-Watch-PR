@@ -1,0 +1,20 @@
+Test RFP Document
+
+REQUEST FOR PROPOSAL
+
+Project: AI-Powered Document Processing System
+
+Requirements:
+1. Technical approach for document analysis
+2. Past performance examples
+3. Management approach and team structure
+4. Cost proposal and timeline
+
+Deadline: February 15, 2025
+
+Evaluation Criteria:
+- Technical merit (40%)
+- Cost effectiveness (30%)
+- Past performance (30%)
+
+Please submit your proposal by the deadline.
