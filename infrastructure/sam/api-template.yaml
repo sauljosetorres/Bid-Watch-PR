@@ -1,0 +1,97 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: RFP/RFI GenAI Platform - API Gateway Extension
+
+Parameters:
+  Environment:
+    Type: String
+    Default: dev
+  
+  ProcessFunctionArn:
+    Type: String
+    Description: ARN of the ProcessRFPDocument function
+  
+  GenerateFunctionArn:
+    Type: String
+    Description: ARN of the GenerateResponse function
+
+Resources:
+  # API Gateway
+  RFPRFIApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      Name: !Sub 'rfp-rfi-api-${Environment}'
+      StageName: !Ref Environment
+      Cors:
+        AllowMethods: "'GET,POST,PUT,DELETE,OPTIONS'"
+        AllowHeaders: "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token'"
+        AllowOrigin: "'*'"
+      DefinitionBody:
+        openapi: 3.0.1
+        info:
+          title: RFP/RFI GenAI Platform API
+          version: 1.0.0
+        paths:
+          /documents/upload:
+            post:
+              summary: Upload RFP/RFI document
+              requestBody:
+                content:
+                  multipart/form-data:
+                    schema:
+                      type: object
+                      properties:
+                        file:
+                          type: string
+                          format: binary
+              responses:
+                '200':
+                  description: Document uploaded successfully
+              x-amazon-apigateway-integration:
+                type: aws_proxy
+                httpMethod: POST
+                uri: !Sub 'arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${ProcessFunctionArn}/invocations'
+          /responses/generate:
+            post:
+              summary: Generate response section
+              requestBody:
+                content:
+                  application/json:
+                    schema:
+                      type: object
+                      properties:
+                        documentId:
+                          type: string
+                        sectionType:
+                          type: string
+              responses:
+                '200':
+                  description: Response generated successfully
+              x-amazon-apigateway-integration:
+                type: aws_proxy
+                httpMethod: POST
+                uri: !Sub 'arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${GenerateFunctionArn}/invocations'
+
+  # Lambda Permissions for API Gateway
+  ProcessFunctionApiPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref ProcessFunctionArn
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub 'arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${RFPRFIApi}/*/*'
+
+  GenerateFunctionApiPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref GenerateFunctionArn
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub 'arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${RFPRFIApi}/*/*'
+
+Outputs:
+  ApiGatewayUrl:
+    Description: API Gateway endpoint URL
+    Value: !Sub 'https://${RFPRFIApi}.execute-api.${AWS::Region}.amazonaws.com/${Environment}'
+    Export:
+      Name: !Sub '${AWS::StackName}-ApiUrl'
