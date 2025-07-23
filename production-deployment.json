@@ -1,0 +1,12 @@
+{
+  "frontend_url": "https://df4l0r2r8ch63.cloudfront.net",
+  "distribution_id": "E2FE0ZPPWM9D96",
+  "s3_bucket": "rfp-rfi-frontend-prod-530588481136",
+  "backend_outputs": {
+    "DocumentStorageBucket": "rfp-rfi-documents-prod-530588481136",
+    "ProcessRFPFunctionArn": "arn:aws:lambda:us-east-1:530588481136:function:ProcessRFPDocument-prod",
+    "GenerateResponseFunctionArn": "arn:aws:lambda:us-east-1:530588481136:function:GenerateResponse-prod",
+    "StateMachineArn": "arn:aws:states:us-east-1:530588481136:stateMachine:RFPProcessing-prod"
+  },
+  "deployment_time": "2025-07-23 17:03:05 UTC"
+}
