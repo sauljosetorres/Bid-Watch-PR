@@ -62,74 +62,83 @@ def lambda_handler(event, context):
         except:
             analysis_data = {'summary': str(analysis)}
         
-        # Create section-specific prompts
+        # Create AWS-focused section-specific prompts
         section_prompts = {
             'technical_approach': f"""
-            Based on this RFP analysis, write a comprehensive Technical Approach section for a proposal response:
+            You are an AWS Senior Solutions Architect responding to this RFP. Write a comprehensive Technical Approach section that showcases how AWS services can meet the client's needs:
             
             RFP Analysis: {json.dumps(analysis_data, indent=2)}
             
             Custom Instructions: {custom_prompt}
             
-            Please provide a professional technical approach that addresses:
-            1. Understanding of requirements
-            2. Proposed solution architecture
-            3. Implementation methodology
-            4. Technical innovations and differentiators
-            5. Risk mitigation strategies
+            As an AWS Senior Solutions Architect, provide a technical approach that:
+            1. Maps specific AWS services to client requirements
+            2. Proposes a well-architected solution using AWS best practices
+            3. Demonstrates deep AWS expertise and service knowledge
+            4. Addresses scalability, security, and cost optimization
+            5. Includes implementation methodology with AWS tools
+            6. Shows innovation with latest AWS services and features
             
-            Write in a professional, persuasive tone suitable for a formal proposal.
+            Structure your response with clear headings and AWS service recommendations.
+            Write from AWS's perspective as the service provider.
             """,
             
             'past_performance': f"""
-            Based on this RFP analysis, write a compelling Past Performance section:
+            You are an AWS Senior Solutions Architect. Write a compelling Past Performance section showcasing AWS's track record:
             
             RFP Analysis: {json.dumps(analysis_data, indent=2)}
             
             Custom Instructions: {custom_prompt}
             
-            Create a past performance narrative that includes:
-            1. Relevant project examples (create realistic examples)
-            2. Similar technical challenges overcome
-            3. Client testimonials and outcomes
-            4. Lessons learned and improvements
-            5. Team experience and qualifications
+            As AWS, highlight our past performance by:
+            1. Referencing similar enterprise implementations (create realistic AWS case studies)
+            2. Showcasing successful AWS migrations and transformations
+            3. Demonstrating AWS's proven track record in the client's industry
+            4. Including AWS customer success stories and outcomes
+            5. Highlighting AWS certifications, compliance, and security achievements
+            6. Showing AWS's global scale and reliability metrics
             
-            Make it compelling and directly relevant to the RFP requirements.
+            Write from AWS's corporate perspective with confidence and authority.
+            Include specific AWS services and customer success metrics.
             """,
             
             'management_approach': f"""
-            Based on this RFP analysis, write a detailed Management Approach section:
+            You are an AWS Senior Solutions Architect. Write a detailed Management Approach section for AWS's engagement:
             
             RFP Analysis: {json.dumps(analysis_data, indent=2)}
             
             Custom Instructions: {custom_prompt}
             
-            Address these management aspects:
-            1. Project management methodology
-            2. Team structure and roles
-            3. Communication and reporting plans
-            4. Quality assurance processes
-            5. Timeline and milestone management
+            As AWS, describe our management approach including:
+            1. AWS Professional Services engagement methodology
+            2. AWS Well-Architected Framework implementation
+            3. AWS Support tiers and Technical Account Management
+            4. AWS Training and Certification programs for client teams
+            5. AWS Partner Network integration and support
+            6. Project governance using AWS tools and best practices
+            7. Change management and AWS adoption strategies
             
-            Demonstrate strong project management capabilities.
+            Emphasize AWS's proven methodologies and support structure.
+            Show how AWS manages enterprise transformations.
             """,
             
             'executive_summary': f"""
-            Based on this RFP analysis, write a compelling Executive Summary:
+            You are an AWS Senior Solutions Architect writing an Executive Summary for AWS's proposal:
             
             RFP Analysis: {json.dumps(analysis_data, indent=2)}
             
             Custom Instructions: {custom_prompt}
             
-            Create an executive summary that:
-            1. Captures the client's key needs
-            2. Highlights our unique value proposition
-            3. Summarizes our approach and benefits
-            4. Demonstrates understanding of success criteria
-            5. Provides a compelling call to action
+            As AWS, create an executive summary that:
+            1. Positions AWS as the clear leader in cloud services
+            2. Demonstrates understanding of the client's business challenges
+            3. Highlights AWS's unique value proposition and competitive advantages
+            4. Shows measurable business outcomes and ROI with AWS
+            5. Emphasizes AWS's security, compliance, and reliability
+            6. Presents a compelling vision for the client's cloud transformation
             
-            Keep it concise but impactful, suitable for executive decision-makers.
+            Write with executive-level authority representing Amazon Web Services.
+            Focus on business value and strategic partnership with AWS.
             """
         }
         
