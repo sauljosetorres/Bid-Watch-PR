@@ -1,5 +1,6 @@
 import json
 import boto3
+import os
 from datetime import datetime
 import logging
 
@@ -35,7 +36,7 @@ def lambda_handler(event, context):
         logger.info(f"Generating {section_type} response for document {document_id}")
         
         # Retrieve document analysis from DynamoDB
-        table = dynamodb.Table('RFP-Metadata')
+        table = dynamodb.Table(f'RFP-Metadata-{os.environ.get("ENVIRONMENT", "dev")}')
         response = table.get_item(
             Key={
                 'DocumentId': document_id
@@ -76,7 +77,7 @@ def lambda_handler(event, context):
         
         base_prompt = section_prompts.get(section_type, section_prompts['technical_approach'])
         
-        # Generate response with Claude 4
+        # Generate response with Claude 3.5 Sonnet v2
         claude_response = bedrock.invoke_model(
             modelId='anthropic.claude-3-5-sonnet-20241022-v2:0',
             body=json.dumps({

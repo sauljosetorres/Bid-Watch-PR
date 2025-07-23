@@ -59,13 +59,9 @@ Resources:
       AttributeDefinitions:
         - AttributeName: DocumentId
           AttributeType: S
-        - AttributeName: CreatedDate
-          AttributeType: S
       KeySchema:
         - AttributeName: DocumentId
           KeyType: HASH
-        - AttributeName: CreatedDate
-          KeyType: RANGE
       BillingMode: PAY_PER_REQUEST
       StreamSpecification:
         StreamViewType: NEW_AND_OLD_IMAGES
@@ -77,6 +73,10 @@ Resources:
       FunctionName: !Sub 'ProcessRFPDocument-${Environment}'
       CodeUri: ../../backend/lambda-functions/process_document/
       Handler: app.lambda_handler
+      Environment:
+        Variables:
+          ENVIRONMENT: !Ref Environment
+          BEDROCK_REGION: !Ref BedrockRegion
       Policies:
         - S3ReadPolicy:
             BucketName: !Ref DocumentStorageBucket
@@ -87,12 +87,6 @@ Resources:
             Action:
               - bedrock:InvokeModel
             Resource: '*'
-      Events:
-        S3Event:
-          Type: S3
-          Properties:
-            Bucket: !Ref DocumentStorageBucket
-            Events: s3:ObjectCreated:*
 
   GenerateResponseFunction:
     Type: AWS::Serverless::Function
@@ -100,6 +94,10 @@ Resources:
       FunctionName: !Sub 'GenerateResponse-${Environment}'
       CodeUri: ../../backend/lambda-functions/generate_response/
       Handler: app.lambda_handler
+      Environment:
+        Variables:
+          ENVIRONMENT: !Ref Environment
+          BEDROCK_REGION: !Ref BedrockRegion
       Policies:
         - DynamoDBReadPolicy:
             TableName: !Ref RFPMetadataTable
@@ -113,16 +111,16 @@ Resources:
               - bedrock:InvokeModel
             Resource: '*'
 
-  # API Gateway
-  RFPRFIApi:
-    Type: AWS::Serverless::Api
-    Properties:
-      Name: !Sub 'rfp-rfi-api-${Environment}'
-      StageName: !Ref Environment
-      Cors:
-        AllowMethods: "'GET,POST,PUT,DELETE,OPTIONS'"
-        AllowHeaders: "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token'"
-        AllowOrigin: "'*'"
+  # API Gateway - Remove for now, will add later with proper endpoints
+  # RFPRFIApi:
+  #   Type: AWS::Serverless::Api
+  #   Properties:
+  #     Name: !Sub 'rfp-rfi-api-${Environment}'
+  #     StageName: !Ref Environment
+  #     Cors:
+  #       AllowMethods: "'GET,POST,PUT,DELETE,OPTIONS'"
+  #       AllowHeaders: "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token'"
+  #       AllowOrigin: "'*'"
 
   # Step Functions State Machine
   RFPProcessingStateMachine:
@@ -146,11 +144,11 @@ Resources:
       TopicName: !Sub 'rfp-notifications-${Environment}'
 
 Outputs:
-  ApiGatewayUrl:
-    Description: API Gateway endpoint URL
-    Value: !Sub 'https://${RFPRFIApi}.execute-api.${AWS::Region}.amazonaws.com/${Environment}'
-    Export:
-      Name: !Sub '${AWS::StackName}-ApiUrl'
+  # ApiGatewayUrl:
+  #   Description: API Gateway endpoint URL
+  #   Value: !Sub 'https://${RFPRFIApi}.execute-api.${AWS::Region}.amazonaws.com/${Environment}'
+  #   Export:
+  #     Name: !Sub '${AWS::StackName}-ApiUrl'
 
   DocumentStorageBucket:
     Description: S3 bucket for document storage
@@ -163,3 +161,15 @@ Outputs:
     Value: !Ref RFPProcessingStateMachine
     Export:
       Name: !Sub '${AWS::StackName}-StateMachine'
+      
+  ProcessRFPFunctionArn:
+    Description: Process RFP Document Lambda Function ARN
+    Value: !GetAtt ProcessRFPDocumentFunction.Arn
+    Export:
+      Name: !Sub '${AWS::StackName}-ProcessFunction'
+      
+  GenerateResponseFunctionArn:
+    Description: Generate Response Lambda Function ARN
+    Value: !GetAtt GenerateResponseFunction.Arn
+    Export:
+      Name: !Sub '${AWS::StackName}-GenerateFunction'

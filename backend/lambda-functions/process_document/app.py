@@ -1,6 +1,7 @@
 import json
 import boto3
 import uuid
+import os
 from datetime import datetime
 import logging
 
@@ -29,25 +30,34 @@ def lambda_handler(event, context):
         response = s3.get_object(Bucket=bucket, Key=key)
         document_content = response['Body'].read()
         
-        # Process with Amazon Nova
+        # Process with Amazon Nova Pro
         nova_response = bedrock.invoke_model(
             modelId='amazon.nova-pro-v1:0',
             body=json.dumps({
-                "inputText": f"""
-                Analyze this RFP/RFI document and extract the following information:
-                1. Key requirements and specifications
-                2. Submission deadline
-                3. Evaluation criteria
-                4. Technical specifications
-                5. Compliance requirements
-                6. Contact information
-                
-                Document location: s3://{bucket}/{key}
-                
-                Please provide a structured analysis in JSON format.
-                """,
-                "textGenerationConfig": {
-                    "maxTokenCount": 4000,
+                "messages": [
+                    {
+                        "role": "user",
+                        "content": [
+                            {
+                                "text": f"""
+                                Analyze this RFP/RFI document and extract the following information:
+                                1. Key requirements and specifications
+                                2. Submission deadline
+                                3. Evaluation criteria
+                                4. Technical specifications
+                                5. Compliance requirements
+                                6. Contact information
+                                
+                                Document location: s3://{bucket}/{key}
+                                
+                                Please provide a structured analysis in JSON format.
+                                """
+                            }
+                        ]
+                    }
+                ],
+                "inferenceConfig": {
+                    "maxTokens": 4000,
                     "temperature": 0.1,
                     "topP": 0.9
                 }
@@ -56,13 +66,13 @@ def lambda_handler(event, context):
         
         # Parse Nova response
         nova_result = json.loads(nova_response['body'].read())
-        analysis_text = nova_result['results'][0]['outputText']
+        analysis_text = nova_result['output']['message']['content'][0]['text']
         
         # Generate unique document ID
         document_id = str(uuid.uuid4())
         
         # Store metadata in DynamoDB
-        table = dynamodb.Table('RFP-Metadata')
+        table = dynamodb.Table(f'RFP-Metadata-{os.environ.get("ENVIRONMENT", "dev")}')
         table.put_item(
             Item={
                 'DocumentId': document_id,
