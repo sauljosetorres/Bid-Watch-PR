@@ -18,13 +18,12 @@ A comprehensive AI-powered platform for analyzing Request for Proposal (RFP) and
 
 The platform uses a serverless architecture built on AWS services:
 
-- **Amazon Nova**: Advanced OCR and document understanding
-- **Amazon Bedrock (Claude 4)**: Response generation and content creation
+- **Amazon Nova Pro**: Advanced OCR and document understanding
+- **AWS Lambda**: Serverless processing functions
 - **AWS Step Functions**: Workflow orchestration
 - **Amazon S3**: Document storage and knowledge base
 - **Amazon DynamoDB**: Metadata and tracking
-- **Amazon Kendra**: Intelligent search
-- **AWS Lambda**: Serverless processing functions
+- **Amazon SNS**: Notifications
 
 ## 📁 Project Structure
 
@@ -55,13 +54,11 @@ RFP-RFI/
 
 ### Backend
 - **AWS Lambda**: Serverless functions
-- **Amazon Bedrock**: AI model hosting (Nova, Claude 4)
+- **Amazon Bedrock**: AI model hosting (Nova Pro)
 - **AWS Step Functions**: Workflow orchestration
-- **Amazon API Gateway**: REST API endpoints
 - **Amazon S3**: Object storage
 - **Amazon DynamoDB**: NoSQL database
-- **Amazon Kendra**: Enterprise search
-- **Amazon OpenSearch**: Full-text search
+- **Amazon SNS**: Notifications
 
 ### Frontend
 - **React.js**: User interface framework
@@ -71,7 +68,7 @@ RFP-RFI/
 
 ### Infrastructure
 - **AWS SAM**: Serverless Application Model
-- **Terraform**: Infrastructure as Code
+- **Terraform**: Infrastructure as Code (optional)
 - **AWS CloudFormation**: AWS native IaC
 
 ## 🚀 Quick Start
@@ -79,50 +76,86 @@ RFP-RFI/
 ### Prerequisites
 - AWS Account with appropriate permissions
 - AWS CLI configured
-- Node.js 18+ and npm
+- AWS SAM CLI installed
 - Python 3.9+
+- Node.js 18+ and npm (for frontend)
 - Git
 
 ### Installation
 
 1. **Clone the repository**
    ```bash
-   git clone <repository-url>
+   git clone https://github.com/sauljosetorres/Bid-Watch-PR.git
    cd RFP-RFI
    ```
 
 2. **Set up AWS credentials**
    ```bash
    aws configure
+   # Ensure you have permissions for:
+   # - S3, DynamoDB, Lambda, Step Functions, SNS
+   # - Amazon Bedrock (Nova models)
    ```
 
-3. **Enable required AWS services**
+3. **Enable Amazon Bedrock models**
    ```bash
-   # Enable Bedrock models in your region
+   # Enable Nova Pro model in your region (us-east-1 recommended)
    aws bedrock list-foundation-models --region us-east-1
+   # Request access to Nova models in the Bedrock console if needed
    ```
 
-4. **Deploy infrastructure**
+4. **Deploy the serverless infrastructure**
    ```bash
    cd infrastructure/sam
+   
+   # Build the SAM application
    sam build
+   
+   # Deploy with guided setup (first time)
    sam deploy --guided
+   
+   # For subsequent deployments
+   sam deploy
    ```
 
-5. **Install frontend dependencies**
+5. **Install and run the frontend (optional)**
    ```bash
-   cd frontend
+   cd ../../frontend
    npm install
    npm start
    ```
 
 ### Usage
 
-1. **Upload RFP/RFI Document**: Upload PDF or Word documents through the web interface
-2. **Automatic Analysis**: Amazon Nova extracts requirements, deadlines, and evaluation criteria
-3. **Response Generation**: Claude 4 generates tailored response sections
-4. **Review & Edit**: Collaborate with team members to refine responses
-5. **Export**: Generate final proposal documents in various formats
+1. **Upload RFP/RFI Document**: Upload PDF or Word documents to the S3 bucket created by the deployment
+2. **Automatic Analysis**: Amazon Nova Pro extracts requirements, deadlines, and evaluation criteria
+3. **Response Generation**: Generate tailored response sections using the Step Functions workflow
+4. **Review & Edit**: Access processed documents and analysis through the DynamoDB table
+5. **Export**: Retrieve generated responses from the responses S3 bucket
+
+### Architecture Components
+
+The platform uses a serverless architecture with these key components:
+
+- **Amazon Nova Pro**: Advanced document analysis and understanding
+- **AWS Lambda**: Serverless processing functions
+  - `ProcessRFPDocument`: Analyzes uploaded documents
+  - `GenerateResponse`: Creates response content
+- **AWS Step Functions**: Workflow orchestration
+- **Amazon S3**: Document storage (3 buckets: documents, knowledge base, responses)
+- **Amazon DynamoDB**: Metadata and tracking
+- **Amazon SNS**: Notifications
+
+### Deployment Details
+
+The SAM template creates:
+- 3 S3 buckets for document storage
+- 1 DynamoDB table for metadata
+- 2 Lambda functions for processing
+- 1 Step Functions state machine
+- 1 SNS topic for notifications
+
+All resources are tagged with the environment name for easy management.
 
 ## 📖 Documentation
 
